@@ -12,6 +12,7 @@ final class DeviceStore: ObservableObject {
     var onCountChange: ((Int) -> Void)?
 
     private var loading = false
+    private var pending = false
     private var timer: Timer?
     private var fast = false
 
@@ -37,14 +38,15 @@ final class DeviceStore: ObservableObject {
     }
 
     func refresh() {
-        guard !loading else { return }
+        guard !loading else { pending = true; return }
         loading = true
         Task.detached(priority: .utility) {
             let list = DeviceScanner.scan()
             await MainActor.run {
                 let s = DeviceStore.shared
                 s.loading = false
-                if s.devices != list {
+                if s.pending { s.pending = false; s.refresh() }
+                else if s.devices != list {
                     s.devices = list
                     s.onCountChange?(s.runningCount)
                 }
@@ -60,6 +62,7 @@ final class DeviceStore: ObservableObject {
         case .ios:
             exec("/usr/bin/xcrun", ["simctl", "boot", d.id], key: d.id) {
                 NSWorkspace.shared.open(URL(fileURLWithPath: Paths.simulatorApp))
+                DeviceStore.shared.settle(d.id, running: true, times: 6)
             }
         case .android:
             var args = ["-avd", d.id]
@@ -80,10 +83,17 @@ final class DeviceStore: ObservableObject {
     func shutdown(_ d: DeviceItem) {
         flash("Stopping \(d.name)")
         switch d.kind {
-        case .ios: exec("/usr/bin/xcrun", ["simctl", "shutdown", d.id], key: d.id)
+        case .ios:
+            exec("/usr/bin/xcrun", ["simctl", "shutdown", d.id], key: d.id) { [self] in
+                setRunning(d.id, false)
+                settle(d.id, running: false)
+            }
         case .android:
             guard let s = d.serial else { return }
-            exec(Paths.adb, ["-s", s, "emu", "kill"], key: d.id)
+            exec(Paths.adb, ["-s", s, "emu", "kill"], key: d.id) { [self] in
+                busy.insert(d.id)
+                settle(d.id, running: false)
+            }
         }
     }
 
@@ -105,6 +115,26 @@ final class DeviceStore: ObservableObject {
             try? FileManager.default.removeItem(atPath: base + d.id + ".avd")
             try? FileManager.default.removeItem(atPath: base + d.id + ".ini")
             refresh()
+        }
+    }
+
+    private func setRunning(_ id: String, _ value: Bool) {
+        guard let i = devices.firstIndex(where: { $0.id == id }) else { return }
+        devices[i].running = value
+        if value == false { devices[i].serial = nil }
+        onCountChange?(runningCount)
+    }
+
+    /// Re-scan every couple of seconds until the device reaches the state we asked for.
+    fileprivate func settle(_ id: String, running: Bool, times: Int = 10) {
+        guard times > 0 else { busy.remove(id); return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self else { return }
+            self.refresh()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+                if self.devices.first(where: { $0.id == id })?.running == running { self.busy.remove(id) }
+                else { self.settle(id, running: running, times: times - 1) }
+            }
         }
     }
 
