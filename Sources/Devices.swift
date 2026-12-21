@@ -78,15 +78,17 @@ enum DeviceScanner {
 
     static func scanAndroid() -> [DeviceItem] {
         guard FileManager.default.isExecutableFile(atPath: Paths.emulator) else { return [] }
-        let names = Shell.run(Paths.emulator, ["-list-avds"]).split(separator: "\n").map(String.init)
+        let names = Shell.run(Paths.emulator, ["-list-avds"]).split(whereSeparator: \.isNewline).map(String.init)
             .filter { !$0.isEmpty && !$0.contains(" ") }
         var running: [String: String] = [:]   // avd name -> adb serial
         if FileManager.default.isExecutableFile(atPath: Paths.adb) {
-            for line in Shell.run(Paths.adb, ["devices"]).split(separator: "\n") {
+            for line in Shell.run(Paths.adb, ["devices"]).split(whereSeparator: \.isNewline) {
                 guard line.hasPrefix("emulator-"), line.hasSuffix("device") else { continue }
                 let serial = String(line.split(separator: "\t").first ?? "")
-                let n = Shell.run(Paths.adb, ["-s", serial, "emu", "avd", "name"]).split(separator: "\n").first
-                    .map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+                // adb replies with CRLF line endings, which Swift treats as one Character.
+                let n = Shell.run(Paths.adb, ["-s", serial, "emu", "avd", "name"])
+                    .split(whereSeparator: \.isNewline).first
+                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
                 if !n.isEmpty { running[n] = serial }
             }
         }
