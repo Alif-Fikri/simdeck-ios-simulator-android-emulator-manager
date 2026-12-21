@@ -13,7 +13,7 @@ struct DeckView: View {
         VStack(spacing: 0) {
             header
             searchField
-            if store.ios.isEmpty && store.android.isEmpty { emptyState } else { list }
+            if store.running.isEmpty && store.ios.isEmpty && store.android.isEmpty { emptyState } else { list }
             footer
         }
         .frame(width: 440, height: 540)
@@ -58,8 +58,12 @@ struct DeckView: View {
     private var list: some View {
         ScrollView {
             LazyVStack(spacing: 2) {
+                if !store.running.isEmpty {
+                    SectionLabel(title: "Running", count: store.running.count)
+                    ForEach(store.running) { DeviceRow(device: $0, store: store) }
+                }
                 if !store.ios.isEmpty {
-                    SectionLabel(title: "iOS Simulators", count: store.ios.count)
+                    SectionLabel(title: "iOS Simulators", count: store.ios.count).padding(.top, store.running.isEmpty ? 0 : 8)
                     ForEach(store.ios) { DeviceRow(device: $0, store: store) }
                 }
                 if !store.android.isEmpty {

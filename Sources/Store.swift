@@ -20,8 +20,9 @@ final class DeviceStore: ObservableObject {
         guard !q.isEmpty else { return devices }
         return devices.filter { $0.name.lowercased().contains(q) || $0.detail.lowercased().contains(q) }
     }
-    var ios: [DeviceItem] { matching.filter { $0.kind == .ios } }
-    var android: [DeviceItem] { matching.filter { $0.kind == .android } }
+    var running: [DeviceItem] { matching.filter(\.running) }
+    var ios: [DeviceItem] { matching.filter { $0.kind == .ios && !$0.running } }
+    var android: [DeviceItem] { matching.filter { $0.kind == .android && !$0.running } }
     var runningCount: Int { devices.filter(\.running).count }
 
     func start() { refresh(); schedule() }
