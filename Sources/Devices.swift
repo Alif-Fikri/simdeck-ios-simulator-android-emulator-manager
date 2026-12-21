@@ -14,6 +14,22 @@ struct DeviceItem: Identifiable, Hashable, Sendable {
 }
 
 enum Shell {
+    /// Runs a command and returns stdout plus the first line of stderr when it fails.
+    static func runChecked(_ path: String, _ args: [String]) -> (out: String, error: String?) {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: path)
+        p.arguments = args
+        let out = Pipe(), err = Pipe()
+        p.standardOutput = out
+        p.standardError = err
+        do { try p.run() } catch { return ("", "Could not run \((path as NSString).lastPathComponent)") }
+        let o = out.fileHandleForReading.readDataToEndOfFile()
+        let e = err.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        let msg = String(decoding: e, as: UTF8.self).split(separator: "\n").first.map(String.init)
+        return (String(decoding: o, as: UTF8.self), p.terminationStatus == 0 ? nil : (msg ?? "Command failed"))
+    }
+
     static func run(_ path: String, _ args: [String]) -> String {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: path)

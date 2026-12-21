@@ -148,10 +148,11 @@ final class DeviceStore: ObservableObject {
     private func exec(_ path: String, _ args: [String], key: String, then: (@MainActor () -> Void)? = nil) {
         busy.insert(key)
         Task.detached {
-            _ = Shell.run(path, args)
+            let result = Shell.runChecked(path, args)
             await MainActor.run {
                 let s = DeviceStore.shared
                 s.busy.remove(key)
+                if let e = result.error { s.flash(e) }
                 then?()
                 s.refresh()
             }

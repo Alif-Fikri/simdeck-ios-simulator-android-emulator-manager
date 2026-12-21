@@ -57,18 +57,18 @@ struct DeckView: View {
 
     private var list: some View {
         ScrollView {
-            LazyVStack(spacing: 2) {
+            VStack(spacing: 2) {
                 if !store.running.isEmpty {
                     SectionLabel(title: "Running", count: store.running.count)
-                    ForEach(store.running) { DeviceRow(device: $0, store: store) }
+                    ForEach(store.running) { DeviceRow(device: $0, store: store).id($0.id + "-run") }
                 }
                 if !store.ios.isEmpty {
                     SectionLabel(title: "iOS Simulators", count: store.ios.count).padding(.top, store.running.isEmpty ? 0 : 8)
-                    ForEach(store.ios) { DeviceRow(device: $0, store: store) }
+                    ForEach(store.ios) { DeviceRow(device: $0, store: store).id($0.id + "-off") }
                 }
                 if !store.android.isEmpty {
                     SectionLabel(title: "Android Emulators", count: store.android.count).padding(.top, 8)
-                    ForEach(store.android) { DeviceRow(device: $0, store: store) }
+                    ForEach(store.android) { DeviceRow(device: $0, store: store).id($0.id + "-off") }
                 }
             }
             .padding(.horizontal, 8).padding(.bottom, 8)
