@@ -61,7 +61,7 @@ final class DeviceStore: ObservableObject {
         switch d.kind {
         case .ios:
             exec("/usr/bin/xcrun", ["simctl", "boot", d.id], key: d.id) {
-                NSWorkspace.shared.open(URL(fileURLWithPath: Paths.simulatorApp))
+                SimulatorUI.show(udid: d.id) { DeviceStore.shared.flash("Could not open the simulator window") }
                 DeviceStore.shared.settle(d.id, running: true, times: 6)
             }
         case .android:

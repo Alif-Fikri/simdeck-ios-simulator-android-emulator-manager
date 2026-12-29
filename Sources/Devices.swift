@@ -51,7 +51,26 @@ enum Paths {
     }()
     static var emulator: String { sdk + "/emulator/emulator" }
     static var adb: String { sdk + "/platform-tools/adb" }
-    static let simulatorApp = "/Applications/Xcode.app/Contents/Developer/Applications/Simulator.app"
+}
+
+enum SimulatorUI {
+    @MainActor
+    static func show(udid: String, onFailure: @escaping @MainActor () -> Void) {
+        let ws = NSWorkspace.shared
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = true
+        let done: @Sendable (NSRunningApplication?, Error?) -> Void = { _, error in
+            if error != nil { Task { @MainActor in onFailure() } }
+        }
+        if let hub = ws.urlForApplication(withBundleIdentifier: "com.apple.dt.Devices"),
+           let url = URL(string: "devices://device/open?id=\(udid)") {
+            ws.open([url], withApplicationAt: hub, configuration: config, completionHandler: done)
+        } else if let simulator = ws.urlForApplication(withBundleIdentifier: "com.apple.iphonesimulator") {
+            ws.openApplication(at: simulator, configuration: config, completionHandler: done)
+        } else {
+            onFailure()
+        }
+    }
 }
 
 enum DeviceScanner {
